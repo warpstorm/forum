@@ -1,4 +1,4 @@
-﻿import { HubConnectionState } from "@aspnet/signalr";
+﻿import { HubConnectionState } from "@microsoft/signalr";
 import { throwIfNull, hide, show, queryify, warning, clear } from "../helpers";
 import { App } from "../app";
 import { Xhr } from "../services/xhr";

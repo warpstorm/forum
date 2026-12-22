@@ -1,5 +1,4 @@
-﻿import { isString } from "util";
-
+﻿
 export function warning(message: string): void {
 	document.querySelectorAll('.warning').forEach(element => {
 		element.innerHTML = message;
@@ -82,7 +81,7 @@ export function throwIfNull(value: any, name: string): void {
 	}
 
 	// I prefer to treat empty strings as null due to my time with C#
-	if (isString(value)) {
+	if (typeof value === 'string') {
 		value = value.trim();
 
 		if (value.length == 0) {
@@ -123,7 +122,7 @@ export function hide(element: any): void {
 		return;
 	}
 
-	if (isString(element)) {
+	if (typeof element === 'string') {
 		document.querySelectorAll(element).forEach(elem => {
 			hide(elem);
 		});
@@ -145,7 +144,7 @@ export function show(element: any): void {
 		return;
 	}
 
-	if (isString(element)) {
+	if (typeof element === 'string') {
 		document.querySelectorAll(element).forEach(elem => {
 			show(elem);
 		});
@@ -182,7 +181,7 @@ export function toggle(element: any): void {
 }
 
 export function clear(element: any): void {
-	if (isString(element)) {
+	if (typeof element === 'string') {
 		document.querySelectorAll(element).forEach(elem => {
 			clear(elem);
 		});

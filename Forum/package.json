@@ -1,25 +1,17 @@
 {
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "node build.mjs",
+		"watch": "node build.mjs --watch",
+		"check": "tsc --noEmit"
+	},
 	"dependencies": {
-		"@aspnet/signalr": "^1.1.4",
-		"flatpickr": "4.5.7"
+		"@microsoft/signalr": "^10.0.11",
+		"flatpickr": "^4.6.13"
 	},
 	"devDependencies": {
-		"@types/flatpickr": "3.1.2",
-		"@types/node": "^12.7.8",
-		"browserify": "^16.2.3",
-		"del": "^3.0.0",
-		"gulp": "^4.0.2",
-		"gulp-concat": "^2.6.1",
-		"gulp-sourcemaps": "^2.6.5",
-		"gulp-typescript": "^5.0.1",
-		"gulp-uglify-es": "1.0.4",
-		"gulp-uglifycss": "1.1.0",
-		"lodash": "^4.17.15",
-		"minimatch": "^3.0.4",
-		"ts-node": "^7.0.1",
-		"tsify": "^4.0.1",
-		"typescript": "^3.5.1",
-		"vinyl-buffer": "^1.0.1",
-		"vinyl-source-stream": "^2.0.0"
+		"esbuild": "^0.28.2",
+		"typescript": "^7.1.2"
 	}
 }
