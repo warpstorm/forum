@@ -908,7 +908,7 @@ namespace Forum.Services.Repositories {
 					message.PostedByName = postedBy.DecoratedName;
 					message.Poseys = postedBy.Poseys;
 
-					if (DateTime.Now.Date == new DateTime(DateTime.Now.Year, postedBy.Birthday.Month, postedBy.Birthday.Day).Date) {
+					if ((DateTime.Now.Month, DateTime.Now.Day) == (postedBy.Birthday.Month, postedBy.Birthday.Day)) {
 						message.Birthday = true;
 					}
 				}

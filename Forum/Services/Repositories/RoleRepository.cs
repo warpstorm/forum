@@ -33,7 +33,12 @@ namespace Forum.Services.Repositories {
 		RoleManager<DataModels.ApplicationRole> RoleManager { get; }
 		SignInManager<DataModels.ApplicationUser> SignInManager { get; }
 		UserManager<DataModels.ApplicationUser> UserManager { get; }
-		IUrlHelper UrlHelper { get; }
+		IActionContextAccessor ActionContextAccessor { get; }
+		IUrlHelperFactory UrlHelperFactory { get; }
+
+		// Resolved on use: the action context isn't available yet when filters construct this class.
+		IUrlHelper UrlHelper => UrlHelperFactory.GetUrlHelper(ActionContextAccessor.ActionContext);
+
 
 		public RoleRepository(
 			ApplicationDbContext dbContext,
@@ -49,7 +54,8 @@ namespace Forum.Services.Repositories {
 			RoleManager = roleManager;
 			SignInManager = signInManager;
 			UserManager = userManager;
-			UrlHelper = urlHelperFactory.GetUrlHelper(actionContextAccessor.ActionContext);
+			ActionContextAccessor = actionContextAccessor;
+			UrlHelperFactory = urlHelperFactory;
 		}
 
 		public async Task<List<SelectListItem>> PickList(int boardId) {

@@ -1,8 +1,8 @@
-﻿using Forum.Contracts;
+﻿using Azure.Storage.Blobs;
+using Forum.Contracts;
 using Forum.Core.Models.Errors;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.WindowsAzure.Storage;
 
 namespace Forum.ExternalClients.AzureStorage {
 	public static class AzureStorageClientStartupExtension {
@@ -23,9 +23,7 @@ namespace Forum.ExternalClients.AzureStorage {
 					throw new HttpInternalServerError("No storage connection string found.");
 				}
 
-				var storageAccount = CloudStorageAccount.Parse(storageConnectionString);
-
-				return storageAccount.CreateCloudBlobClient();
+				return new BlobServiceClient(storageConnectionString);
 			});
 
 			return services;

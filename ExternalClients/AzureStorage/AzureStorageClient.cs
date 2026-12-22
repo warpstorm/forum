@@ -1,77 +1,72 @@
-﻿using Forum.Contracts;
-using Microsoft.WindowsAzure.Storage.Blob;
+﻿using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
+using Forum.Contracts;
+using SkiaSharp;
 using System;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Threading.Tasks;
 
 namespace Forum.ExternalClients.AzureStorage {
 	class AzureStorageClient : IImageStore {
-		CloudBlobClient CloudBlobClient { get; }
+		BlobServiceClient BlobServiceClient { get; }
 
-		public AzureStorageClient(CloudBlobClient cloudBlobClient) => CloudBlobClient = cloudBlobClient;
+		public AzureStorageClient(BlobServiceClient blobServiceClient) => BlobServiceClient = blobServiceClient;
 
 		public async Task<string> Save(IImageStoreSaveOptions options) {
-			var container = CloudBlobClient.GetContainerReference(options.ContainerName);
+			var container = BlobServiceClient.GetBlobContainerClient(options.ContainerName);
+			await container.CreateIfNotExistsAsync(PublicAccessType.Blob);
 
-			if (await container.CreateIfNotExistsAsync()) {
-				await container.SetPermissionsAsync(new BlobContainerPermissions { PublicAccess = BlobContainerPublicAccessType.Blob });
-			}
-
-			var blobReference = container.GetBlockBlobReference(options.FileName);
-			var exists = await blobReference.ExistsAsync();
+			var blob = container.GetBlobClient(options.FileName);
+			var exists = (await blob.ExistsAsync()).Value;
 			var expired = false;
 
 			if (exists) {
-				var lastModified = blobReference.Properties.LastModified ?? DateTime.Now;
-				expired = lastModified < DateTime.Now.AddDays(-14);
+				var properties = await blob.GetPropertiesAsync();
+				expired = properties.Value.LastModified < DateTimeOffset.Now.AddDays(-14);
 			}
 
 			if (!exists || options.Overwrite || expired) {
-				blobReference.Properties.ContentType = options.ContentType;
+				var uploadOptions = new BlobUploadOptions {
+					HttpHeaders = new BlobHttpHeaders { ContentType = options.ContentType }
+				};
 
 				if (options.MaxDimension > 0) {
-					await StoreResizedImage(options, blobReference);
+					using var resized = Resize(options);
+					await blob.UploadAsync(resized, uploadOptions);
 				}
 				else {
 					options.InputStream.Position = 0;
-					await blobReference.UploadFromStreamAsync(options.InputStream);
+					await blob.UploadAsync(options.InputStream, uploadOptions);
 				}
 			}
 
-			return blobReference.Uri.AbsoluteUri;
+			return blob.Uri.AbsoluteUri;
 		}
 
 		public async Task Delete(IImageStoreDeleteOptions options) {
-			var container = CloudBlobClient.GetContainerReference(options.ContainerName);
+			var container = BlobServiceClient.GetBlobContainerClient(options.ContainerName);
 
 			if (await container.ExistsAsync()) {
-				var blobReference = container.GetBlockBlobReference(options.Path);
-				await blobReference.DeleteIfExistsAsync();
+				await container.GetBlobClient(options.Path).DeleteIfExistsAsync();
 			}
 		}
 
-		async Task StoreResizedImage(IImageStoreSaveOptions options, CloudBlockBlob blobReference) {
-			using var src = Image.FromStream(options.InputStream);
-			var largestDimension = src.Width > src.Height ? src.Width : src.Height;
-			var ratio = 1D * options.MaxDimension / largestDimension;
-			var destinationWidth = Convert.ToInt32(src.Width * ratio);
-			var destinationHeight = Convert.ToInt32(src.Height * ratio);
+		static MemoryStream Resize(IImageStoreSaveOptions options) {
+			using var src = SKBitmap.Decode(options.InputStream)
+				?? throw new ArgumentException("The file is not a supported image.");
 
-			using var targetImage = new Bitmap(destinationWidth, destinationHeight);
+			var ratio = 1D * options.MaxDimension / Math.Max(src.Width, src.Height);
+			var width = Math.Max(1, Convert.ToInt32(src.Width * ratio));
+			var height = Math.Max(1, Convert.ToInt32(src.Height * ratio));
 
-			using var graphics = Graphics.FromImage(targetImage);
-			graphics.SmoothingMode = SmoothingMode.AntiAlias;
-			graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-			graphics.DrawImage(src, 0, 0, targetImage.Width, targetImage.Height);
+			using var target = src.Resize(new SKImageInfo(width, height), new SKSamplingOptions(SKCubicResampler.CatmullRom));
+			using var image = SKImage.FromBitmap(target);
+			using var png = image.Encode(SKEncodedImageFormat.Png, 100);
 
-			using var memoryStream = new MemoryStream();
-			targetImage.Save(memoryStream, ImageFormat.Png);
-			memoryStream.Position = 0;
-
-			await blobReference.UploadFromStreamAsync(memoryStream);
+			var output = new MemoryStream();
+			png.SaveTo(output);
+			output.Position = 0;
+			return output;
 		}
 	}
 }

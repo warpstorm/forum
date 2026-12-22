@@ -10,10 +10,11 @@
 
   <!-- Settings -->
   <PropertyGroup>
-    <TargetFramework>netcoreapp2.2</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <TypeScriptToolsVersion>Latest</TypeScriptToolsVersion>
-    <LangVersion>8.0</LangVersion>
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
+    <!-- Obsolete APIs still in use after the .NET 10 upgrade: WebClient/WebRequest, IActionContextAccessor. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);SYSLIB0014;ASPDEPR006</WarningsNotAsErrors>
   </PropertyGroup>
 
   <!-- tsconfig -->
@@ -25,19 +26,14 @@
   </PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Jdenticon.AspNetCore" Version="2.2.1" />
-		<PackageReference Include="Microsoft.AspNetCore.All" />
-		<PackageReference Include="Microsoft.AspNetCore.Session" Version="2.2.0" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="2.2.6" PrivateAssets="all">
+		<PackageReference Include="Jdenticon.AspNetCore" Version="3.1.2" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16" PrivateAssets="all">
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="2.2.3" PrivateAssets="All" />
+		<PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Logging.AzureAppServices" Version="10.0.16" />
 		<PackageReference Include="Narochno.BBCode" Version="2.1.0" />
-		<PackageReference Include="Newtonsoft.Json" Version="12.0.2" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<DotNetCliToolReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Tools" Version="2.0.0" />
+		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 	</ItemGroup>
 
 	<ItemGroup>
