@@ -934,7 +934,7 @@ namespace Forum.Services.Repositories {
 			var attempts = 0;
 			var skipped = 0;
 
-			foreach (var message in messageQuery) {
+			foreach (var message in await messageQuery.ToListAsync()) {
 				if (!await BoardRepository.CanAccess(message.TopicId)) {
 					if (attempts++ > 100) {
 						break;

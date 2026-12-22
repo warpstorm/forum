@@ -139,7 +139,7 @@ namespace Forum.Services.Repositories {
 				var users = await AccountRepository.Records();
 
 				// Only checks the most recent 10 topics. If all 10 are forbidden, then LastMessage stays null.
-				foreach (var topic in topicsInThisBoard.Take(10)) {
+				foreach (var topic in await topicsInThisBoard.Take(10).ToListAsync()) {
 					var topicBoardIdsQuery = from topicBoard in DbContext.TopicBoards
 											 where topicBoard.TopicId == topic.Id
 											 select topicBoard.BoardId;

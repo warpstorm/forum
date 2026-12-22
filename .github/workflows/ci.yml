@@ -31,7 +31,7 @@ jobs:
 
     env:
       # A throwaway database that exists only for this run.
-      ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=ForumTest;User Id=sa;Password=Throwaway-ci-only-1;TrustServerCertificate=True;MultipleActiveResultSets=true
+      ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=ForumTest;User Id=sa;Password=Throwaway-ci-only-1;TrustServerCertificate=True;MultipleActiveResultSets=False
       ConnectionStrings__StorageConnection: UseDevelopmentStorage=true
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://127.0.0.1:5010

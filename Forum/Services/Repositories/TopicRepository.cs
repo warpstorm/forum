@@ -225,7 +225,7 @@ namespace Forum.Services.Repositories {
 			var attempts = 0;
 			var skipped = 0;
 
-			foreach (var topic in sortedTopicQuery) {
+			foreach (var topic in await sortedTopicQuery.ToListAsync()) {
 				if (!await BoardRepository.CanAccess(topic.Id)) {
 					if (attempts++ > 100) {
 						break;
@@ -629,7 +629,7 @@ namespace Forum.Services.Repositories {
 		}
 
 		public async Task RemoveTopicMessages(int topicId) {
-			var records = DbContext.Messages.Where(item => item.TopicId == topicId);
+			var records = await DbContext.Messages.Where(item => item.TopicId == topicId).ToListAsync();
 
 			foreach (var record in records) {
 				var messageThoughts = await DbContext.MessageThoughts.Where(mt => mt.MessageId == record.Id).ToListAsync();
