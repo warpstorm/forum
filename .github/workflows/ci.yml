@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A new push replaces a pull request's older run. Every merge gets its own run.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -59,15 +60,25 @@ jobs:
       - name: Build server
         run: dotnet build Forum.sln
 
+      - name: Package for deployment
+        run: dotnet publish Forum/Forum.csproj -c Release -r linux-x64 --self-contained false -o package
+
       - name: Create test database
         run: dotnet run tests/create-schema.cs
 
-      - name: Walk through the forum
+      - name: Walk through the packaged forum
         run: |
-          (cd Forum && exec dotnet bin/Debug/net10.0/Forum.dll) > forum.log 2>&1 &
+          (cd package && exec dotnet Forum.dll) > forum.log 2>&1 &
           curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:5010/Account/Login
           python3 tests/smoke.py --setup ci@example.com ci-password-1
 
       - name: Show forum log
         if: failure()
         run: cat forum.log
+
+      - name: Save the tested package
+        uses: actions/upload-artifact@v7
+        with:
+          name: forum-${{ github.event.pull_request.head.sha || github.sha }}
+          path: package/
+          if-no-files-found: error
