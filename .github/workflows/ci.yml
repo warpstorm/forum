@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Throwaway-ci-only-1
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Throwaway-ci-only-1 -Q 'SELECT 1' -b"
+          --health-interval 5s --health-timeout 5s --health-retries 24
+
+    env:
+      # A throwaway database that exists only for this run.
+      ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=ForumTest;User Id=sa;Password=Throwaway-ci-only-1;TrustServerCertificate=True;MultipleActiveResultSets=true
+      ConnectionStrings__StorageConnection: UseDevelopmentStorage=true
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:5010
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Forum/package-lock.json
+
+      - name: Build browser code
+        working-directory: Forum
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
+      - name: Build server
+        run: dotnet build Forum.sln
+
+      - name: Create test database
+        run: dotnet run tests/create-schema.cs
+
+      - name: Walk through the forum
+        run: |
+          (cd Forum && exec dotnet bin/Debug/net10.0/Forum.dll) > forum.log 2>&1 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:5010/Account/Login
+          python3 tests/smoke.py --setup ci@example.com ci-password-1
+
+      - name: Show forum log
+        if: failure()
+        run: cat forum.log
