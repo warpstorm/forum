@@ -13,7 +13,7 @@ namespace Forum.Models.InputModels {
 		public string Email { get; set; }
 
 		[Required]
-		[MinLength(3)]
+		[MinLength(10)]
 		[MaxLength(100)]
 		public string Password { get; set; }
 
