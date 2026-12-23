@@ -17,6 +17,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      package: ${{ steps.save.outputs.artifact-id }}
 
     services:
       sql:
@@ -77,8 +79,32 @@ jobs:
         run: cat forum.log
 
       - name: Save the tested package
+        id: save
         uses: actions/upload-artifact@v7
         with:
           name: forum-${{ github.event.pull_request.head.sha || github.sha }}
           path: package/
           if-no-files-found: error
+
+  # A pull request's package is a story build and expires. A merge's package is
+  # a release build: the same tested file, kept for good as a GitHub release.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PACKAGE: ${{ needs.test.outputs.package }}
+      TAG: release-${{ github.run_number }}
+    steps:
+      - name: Publish the release build
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG already exists"; exit 0; fi
+          gh api "repos/$GH_REPO/actions/artifacts/$PACKAGE/zip" > "forum-$GITHUB_SHA.zip"
+          about=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '.commit.message | split("\n")[0]')
+          gh release create "$TAG" "forum-$GITHUB_SHA.zip" --target "$GITHUB_SHA" --title "$about" --notes "Tested build of commit $GITHUB_SHA."
