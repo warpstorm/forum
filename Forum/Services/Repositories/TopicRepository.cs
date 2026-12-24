@@ -443,8 +443,7 @@ namespace Forum.Services.Repositories {
 
 		public async Task<ServiceModels.ServiceResponse> MarkAllRead() {
 			if (UserContext.ViewLogs.Any()) {
-				DbContext.RemoveRange(UserContext.ViewLogs);
-				await DbContext.SaveChangesAsync();
+				await DeleteViewLogs(UserContext.ViewLogs);
 			}
 
 			DbContext.ViewLogs.Add(new DataModels.ViewLog {
@@ -470,8 +469,7 @@ namespace Forum.Services.Repositories {
 			var viewLogs = UserContext.ViewLogs.Where(item => item.TargetId == topicId && item.TargetType == EViewLogTargetType.Topic).ToList();
 
 			if (viewLogs.Any()) {
-				DbContext.RemoveRange(viewLogs);
-				await DbContext.SaveChangesAsync();
+				await DeleteViewLogs(viewLogs);
 			}
 
 			return new ServiceModels.ServiceResponse {
@@ -527,11 +525,7 @@ namespace Forum.Services.Repositories {
 
 			latestTime.AddSeconds(1);
 
-			var existingLogs = viewLogs.Where(r => r.TargetType == EViewLogTargetType.Topic);
-
-			foreach (var viewLog in existingLogs) {
-				DbContext.ViewLogs.Remove(viewLog);
-			}
+			await DeleteViewLogs(viewLogs.Where(r => r.TargetType == EViewLogTargetType.Topic));
 
 			DbContext.ViewLogs.Add(new DataModels.ViewLog {
 				LogTime = latestTime,
@@ -549,6 +543,14 @@ namespace Forum.Services.Repositories {
 			}
 
 			await DbContext.SaveChangesAsync();
+		}
+
+		/// <summary>
+		/// Deletes the records directly, because another page the user is opening may have just removed the same ones.
+		/// </summary>
+		async Task DeleteViewLogs(IEnumerable<DataModels.ViewLog> viewLogs) {
+			var ids = viewLogs.Select(r => r.Id).ToList();
+			await DbContext.ViewLogs.Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync();
 		}
 
 		public async Task<ServiceModels.ServiceResponse> Merge(int sourceId, int targetId) {

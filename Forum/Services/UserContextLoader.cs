@@ -109,7 +109,8 @@ namespace Forum.Services {
 									   where record.LogTime <= historyTimeLimit
 									   select record;
 
-			DbContext.ViewLogs.RemoveRange(expiredViewLogsQuery);
+			// Deleted directly, because another page the user is opening may have just removed the same records.
+			await expiredViewLogsQuery.ExecuteDeleteAsync();
 
 			DbContext.ViewLogs.Add(new DataModels.ViewLog {
 				LogTime = historyTimeLimit,
