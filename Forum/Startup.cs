@@ -4,7 +4,7 @@ using Forum.Extensions;
 using Forum.ExternalClients.AzureStorage;
 using Forum.ExternalClients.Imgur;
 using Forum.ExternalClients.Recaptcha;
-using Forum.ExternalClients.SendGrid;
+using Forum.ExternalClients.Smtp;
 using Forum.ExternalClients.YouTube;
 using Forum.Services;
 using Forum.Services.Filters;
@@ -21,6 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+using System;
 namespace Forum {
 	using DataModels = Data.Models;
 
@@ -31,7 +32,12 @@ namespace Forum {
 
 		public void ConfigureServices(IServiceCollection services) {
 			services.AddDbContextPool<ApplicationDbContext>(
-				options => options.UseSqlServer(GetDbConnectionString())
+				options => options.UseSqlServer(GetDbConnectionString(), sql => sql.EnableRetryOnFailure(
+					maxRetryCount: 6,
+					maxRetryDelay: TimeSpan.FromSeconds(30),
+					// 0 is a connection cut off during login, which happens just after the site restarts. It isn't retried by default.
+					errorNumbersToAdd: new[] { 0 }
+				))
 			);
 
 			services.AddIdentity<DataModels.ApplicationUser, DataModels.ApplicationRole>(options => {
@@ -62,7 +68,7 @@ namespace Forum {
 			services.AddRecaptcha(Configuration);
 			services.AddAzureStorageClient(Configuration);
 
-			services.AddSendGridSenderClient(Configuration);
+			services.AddSmtpEmailSender(Configuration);
 			services.AddImgurClient(Configuration);
 			services.AddYouTubeClient();
 

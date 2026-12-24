@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -35,8 +36,11 @@ namespace Forum.Services.Repositories {
 		// Resolved on use: the action context isn't available yet when filters construct this class.
 		IUrlHelper UrlHelper => UrlHelperFactory.GetUrlHelper(ActionContextAccessor.ActionContext);
 
+		const string ConfirmationEmailFailed = "We couldn't send your confirmation email. Please try again later from your account page.";
+
 		IEmailSender EmailSender { get; }
 		IImageStore ImageStore { get; }
+		IHostEnvironment Environment { get; }
 		ILogger<AccountRepository> Log { get; }
 
 		public AccountRepository(
@@ -49,6 +53,7 @@ namespace Forum.Services.Repositories {
 			IUrlHelperFactory urlHelperFactory,
 			IEmailSender emailSender,
 			IImageStore imageStore,
+			IHostEnvironment environment,
 			ILogger<AccountRepository> log
 		) {
 			DbContext = dbContext;
@@ -63,6 +68,7 @@ namespace Forum.Services.Repositories {
 
 			EmailSender = emailSender;
 			ImageStore = imageStore;
+			Environment = environment;
 
 			Log = log;
 		}
@@ -285,7 +291,9 @@ namespace Forum.Services.Repositories {
 							if (EmailSender.Ready) {
 								var callbackUrl = EmailConfirmationLink(userRecord.Id, code);
 
-								await EmailSender.SendEmailConfirmationAsync(input.NewEmail, callbackUrl);
+								if (!await EmailSender.SendEmailConfirmationAsync(input.NewEmail, callbackUrl)) {
+									serviceResponse.Message = ConfirmationEmailFailed;
+								}
 							}
 							else {
 								identityResult = await UserManager.ConfirmEmailAsync(userRecord, code);
@@ -408,16 +416,20 @@ namespace Forum.Services.Repositories {
 					var code = await UserManager.GenerateEmailConfirmationTokenAsync(user);
 					var callbackUrl = EmailConfirmationLink(user.Id, code);
 
-					if (EmailSender.Ready) {
-						await EmailSender.SendEmailConfirmationAsync(input.Email, callbackUrl);
-					}
+					var emailFailed = EmailSender.Ready && !await EmailSender.SendEmailConfirmationAsync(input.Email, callbackUrl);
 
 					var loginInput = new InputModels.LoginInput {
 						Email = input.Email,
 						Password = input.Password
 					};
 
-					return await Login(loginInput);
+					var loginResponse = await Login(loginInput);
+
+					if (emailFailed) {
+						loginResponse.Message = ConfirmationEmailFailed;
+					}
+
+					return loginResponse;
 				}
 				else {
 					foreach (var error in identityResult.Errors) {
@@ -442,9 +454,9 @@ namespace Forum.Services.Repositories {
 				return serviceResponse;
 			}
 
-			await EmailSender.SendEmailConfirmationAsync(email, callbackUrl);
+			var sent = await EmailSender.SendEmailConfirmationAsync(email, callbackUrl);
 
-			serviceResponse.Message = "Verification email sent. Please check your email.";
+			serviceResponse.Message = sent ? "Verification email sent. Please check your email." : ConfirmationEmailFailed;
 			return serviceResponse;
 		}
 
@@ -481,16 +493,22 @@ namespace Forum.Services.Repositories {
 
 			var account = await UserManager.FindByNameAsync(input.Email);
 
-			if (account != null && await UserManager.IsEmailConfirmedAsync(account)) {
+			// The visitor sees the same page whatever happens here, so it can't be used to find out who has an account.
+			if (account != null) {
 				var code = await UserManager.GeneratePasswordResetTokenAsync(account);
 				var callbackUrl = ResetPasswordCallbackLink(account.Id, code);
 
-				if (!EmailSender.Ready) {
+				if (EmailSender.Ready) {
+					await EmailSender.SendEmailAsync(account.Email, "Reset Password", $"Please reset your password by clicking here: <a href='{callbackUrl}'>link</a>");
+				}
+				else if (Environment.IsDevelopment()) {
+					// Only ever on a developer's own computer: whoever follows this link takes over the account.
 					serviceResponse.RedirectPath = callbackUrl;
 					return serviceResponse;
 				}
-
-				await EmailSender.SendEmailAsync(input.Email, "Reset Password", $"Please reset your password by clicking here: <a href='{callbackUrl}'>link</a>");
+				else {
+					Log.LogCritical("A password reset was requested, but email isn't set up. Nothing was sent.");
+				}
 			}
 
 			serviceResponse.RedirectPath = UrlHelper.Action(nameof(Account.ForgotPasswordConfirmation));

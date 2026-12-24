@@ -1,0 +1,22 @@
+﻿@model Forum.Models.InputModels.TestEmailInput
+
+<section class="content-box pad">
+	<p class="pad">Sends a test email, to check that the forum can send mail.</p>
+
+	<form method="post" asp-action="TestEmail">
+		<div asp-validation-summary="ModelOnly" class="error"></div>
+
+		<dl>
+			<dt>Send to</dt>
+			<dd><input asp-for="@Model.Email" /></dd>
+			<dd><span asp-validation-for="@Model.Email" class="error"></span></dd>
+		</dl>
+
+		<ul>
+			<li><button>Send test email</button></li>
+		</ul>
+	</form>
+</section>
+
+@{ ViewData["Title"] = "Test email"; }
+@section Header {@ViewData["Title"]}

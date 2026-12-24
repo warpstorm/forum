@@ -1,6 +1,8 @@
-﻿using Forum.Core.Models.Errors;
+﻿using Forum.Contracts;
+using Forum.Core.Models.Errors;
 using Forum.Data.Contexts;
 using Forum.Services.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -21,6 +23,7 @@ namespace Forum.Controllers {
 		AccountRepository AccountRepository { get; }
 		RoleRepository RoleRepository { get; }
 		TopicRepository TopicRepository { get; }
+		IEmailSender EmailSender { get; }
 
 		public Administration(
 			ApplicationDbContext dbContext,
@@ -28,7 +31,8 @@ namespace Forum.Controllers {
 			MessageRepository messageRepository,
 			RoleRepository roleRepository,
 			AccountRepository accountRepository,
-			TopicRepository topicRepository
+			TopicRepository topicRepository,
+			IEmailSender emailSender
 		) {
 			DbContext = dbContext;
 			UserContext = userContext;
@@ -36,6 +40,28 @@ namespace Forum.Controllers {
 			RoleRepository = roleRepository;
 			AccountRepository = accountRepository;
 			TopicRepository = topicRepository;
+			EmailSender = emailSender;
+		}
+
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
+		[HttpGet]
+		public IActionResult TestEmail() => View(new InputModels.TestEmailInput { Email = UserContext.ApplicationUser.Email });
+
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> TestEmail(InputModels.TestEmailInput input) {
+			if (!ModelState.IsValid) {
+				return View(input);
+			}
+
+			var error = await EmailSender.SendTestEmailAsync(input.Email);
+
+			TempData[Constants.InternalKeys.StatusMessage] = error is null
+				? $"The mail server accepted the test email to {input.Email}. Check that it arrives."
+				: $"The test email wasn't sent. {error}";
+
+			return RedirectToAction(nameof(TestEmail));
 		}
 
 		[HttpGet]
