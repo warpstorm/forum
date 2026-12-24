@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -29,7 +29,12 @@ namespace Forum.Services.Repositories {
 		UserManager<DataModels.ApplicationUser> UserManager { get; }
 		SignInManager<DataModels.ApplicationUser> SignInManager { get; }
 		HttpContext HttpContext { get; }
-		IUrlHelper UrlHelper { get; }
+		IActionContextAccessor ActionContextAccessor { get; }
+		IUrlHelperFactory UrlHelperFactory { get; }
+
+		// Resolved on use: the action context isn't available yet when filters construct this class.
+		IUrlHelper UrlHelper => UrlHelperFactory.GetUrlHelper(ActionContextAccessor.ActionContext);
+
 		IEmailSender EmailSender { get; }
 		IImageStore ImageStore { get; }
 		ILogger<AccountRepository> Log { get; }
@@ -53,7 +58,8 @@ namespace Forum.Services.Repositories {
 			SignInManager = signInManager;
 
 			HttpContext = httpContextAccessor.HttpContext;
-			UrlHelper = urlHelperFactory.GetUrlHelper(actionContextAccessor.ActionContext);
+			ActionContextAccessor = actionContextAccessor;
+			UrlHelperFactory = urlHelperFactory;
 
 			EmailSender = emailSender;
 			ImageStore = imageStore;
@@ -87,7 +93,7 @@ namespace Forum.Services.Repositories {
 						user.DecoratedName += $"{personalizedChiclet} ";
 					}
 
-					user.IsBirthday = DateTime.Now.Date == new DateTime(DateTime.Now.Year, user.Birthday.Month, user.Birthday.Day).Date;
+					user.IsBirthday = (DateTime.Now.Month, DateTime.Now.Day) == (user.Birthday.Month, user.Birthday.Day);
 
 					if (user.ShowBirthday && user.IsBirthday) {
 						user.DecoratedName += $"{birthdayCakeImg} ";
@@ -518,21 +524,17 @@ namespace Forum.Services.Repositories {
 			var sourceAccount = records.First(item => item.Id == sourceId);
 			var targetAccount = records.First(item => item.Id == targetId);
 
-			var updateTasks = new List<Task>();
-
 			var pSourceId = new SqlParameter("@SourceId", sourceId);
 			var pTargetId = new SqlParameter("@TargetId", targetId);
 
 			if (eraseContent) {
-				updateTasks.AddRange(new List<Task> {
-					DbContext.Database.ExecuteSqlCommandAsync($"DELETE FROM [{nameof(ApplicationDbContext.Notifications)}] WHERE {nameof(DataModels.Notification.UserId)} = @SourceId", pSourceId),
-					DbContext.Database.ExecuteSqlCommandAsync($"DELETE FROM [{nameof(ApplicationDbContext.Participants)}] WHERE {nameof(DataModels.Participant.UserId)} = @SourceId", pSourceId),
-					DbContext.Database.ExecuteSqlCommandAsync($"DELETE FROM [{nameof(ApplicationDbContext.Bookmarks)}] WHERE {nameof(DataModels.Bookmark.UserId)} = @SourceId", pSourceId),
-					DbContext.Database.ExecuteSqlCommandAsync($"DELETE FROM [{nameof(ApplicationDbContext.ViewLogs)}] WHERE {nameof(DataModels.ViewLog.UserId)} = @SourceId", pSourceId),
-					DbContext.Database.ExecuteSqlCommandAsync($"DELETE FROM [{nameof(ApplicationDbContext.Quotes)}] WHERE {nameof(DataModels.Quote.PostedById)} = @SourceId", pSourceId),
-				});
+				await DbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{nameof(ApplicationDbContext.Notifications)}] WHERE {nameof(DataModels.Notification.UserId)} = @SourceId", pSourceId);
+				await DbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{nameof(ApplicationDbContext.Participants)}] WHERE {nameof(DataModels.Participant.UserId)} = @SourceId", pSourceId);
+				await DbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{nameof(ApplicationDbContext.Bookmarks)}] WHERE {nameof(DataModels.Bookmark.UserId)} = @SourceId", pSourceId);
+				await DbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{nameof(ApplicationDbContext.ViewLogs)}] WHERE {nameof(DataModels.ViewLog.UserId)} = @SourceId", pSourceId);
+				await DbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{nameof(ApplicationDbContext.Quotes)}] WHERE {nameof(DataModels.Quote.PostedById)} = @SourceId", pSourceId);
 
-				updateTasks.Add(DbContext.Database.ExecuteSqlCommandAsync($@"
+				await DbContext.Database.ExecuteSqlRawAsync($@"
 					UPDATE [{nameof(ApplicationDbContext.Messages)}] SET
 						{nameof(DataModels.Message.PostedById)} = @TargetId,
 						{nameof(DataModels.Message.OriginalBody)} = '',
@@ -540,27 +542,21 @@ namespace Forum.Services.Repositories {
 						{nameof(DataModels.Message.LongPreview)} = '',
 						{nameof(DataModels.Message.ShortPreview)} = '',
 						{nameof(DataModels.Message.Cards)} = ''
-					WHERE {nameof(DataModels.Message.PostedById)} = @SourceId", pSourceId, pTargetId));
+					WHERE {nameof(DataModels.Message.PostedById)} = @SourceId", pSourceId, pTargetId);
 			}
 			else {
-				updateTasks.AddRange(new List<Task> {
-					DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Notifications)}] SET {nameof(DataModels.Notification.UserId)} = @TargetId WHERE {nameof(DataModels.Notification.UserId)} = @SourceId", pSourceId, pTargetId),
-					DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Participants)}] SET {nameof(DataModels.Participant.UserId)} = @TargetId WHERE {nameof(DataModels.Participant.UserId)} = @SourceId", pSourceId, pTargetId),
-					DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Bookmarks)}] SET {nameof(DataModels.Bookmark.UserId)} = @TargetId WHERE {nameof(DataModels.Bookmark.UserId)} = @SourceId", pSourceId, pTargetId),
-					DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.ViewLogs)}] SET {nameof(DataModels.ViewLog.UserId)} = @TargetId WHERE {nameof(DataModels.ViewLog.UserId)} = @SourceId", pSourceId, pTargetId),
-					DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Quotes)}] SET {nameof(DataModels.Quote.PostedById)} = @TargetId WHERE {nameof(DataModels.Quote.PostedById)} = @SourceId", pSourceId, pTargetId),
-					DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Messages)}] SET {nameof(DataModels.Message.PostedById)} = @TargetId WHERE {nameof(DataModels.Message.PostedById)} = @SourceId", pSourceId, pTargetId),
-				});
+				await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Notifications)}] SET {nameof(DataModels.Notification.UserId)} = @TargetId WHERE {nameof(DataModels.Notification.UserId)} = @SourceId", pSourceId, pTargetId);
+				await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Participants)}] SET {nameof(DataModels.Participant.UserId)} = @TargetId WHERE {nameof(DataModels.Participant.UserId)} = @SourceId", pSourceId, pTargetId);
+				await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Bookmarks)}] SET {nameof(DataModels.Bookmark.UserId)} = @TargetId WHERE {nameof(DataModels.Bookmark.UserId)} = @SourceId", pSourceId, pTargetId);
+				await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.ViewLogs)}] SET {nameof(DataModels.ViewLog.UserId)} = @TargetId WHERE {nameof(DataModels.ViewLog.UserId)} = @SourceId", pSourceId, pTargetId);
+				await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Quotes)}] SET {nameof(DataModels.Quote.PostedById)} = @TargetId WHERE {nameof(DataModels.Quote.PostedById)} = @SourceId", pSourceId, pTargetId);
+				await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Messages)}] SET {nameof(DataModels.Message.PostedById)} = @TargetId WHERE {nameof(DataModels.Message.PostedById)} = @SourceId", pSourceId, pTargetId);
 			}
 
-			updateTasks.AddRange(new List<Task> {
-				DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.TopicBoards)}] SET {nameof(DataModels.TopicBoard.UserId)} = @TargetId WHERE {nameof(DataModels.TopicBoard.UserId)} = @SourceId", pSourceId, pTargetId),
-				DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.MessageThoughts)}] SET {nameof(DataModels.MessageThought.UserId)} = @TargetId WHERE {nameof(DataModels.MessageThought.UserId)} = @SourceId", pSourceId, pTargetId),
-				DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Notifications)}] SET {nameof(DataModels.Notification.TargetUserId)} = @TargetId WHERE {nameof(DataModels.Notification.TargetUserId)} = @SourceId", pSourceId, pTargetId),
-				DbContext.Database.ExecuteSqlCommandAsync($"UPDATE [{nameof(ApplicationDbContext.Quotes)}] SET {nameof(DataModels.Quote.SubmittedById)} = @TargetId WHERE {nameof(DataModels.Quote.SubmittedById)} = @SourceId", pSourceId, pTargetId),
-			});
-
-			Task.WaitAll(updateTasks.ToArray());
+			await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.TopicBoards)}] SET {nameof(DataModels.TopicBoard.UserId)} = @TargetId WHERE {nameof(DataModels.TopicBoard.UserId)} = @SourceId", pSourceId, pTargetId);
+			await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.MessageThoughts)}] SET {nameof(DataModels.MessageThought.UserId)} = @TargetId WHERE {nameof(DataModels.MessageThought.UserId)} = @SourceId", pSourceId, pTargetId);
+			await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Notifications)}] SET {nameof(DataModels.Notification.TargetUserId)} = @TargetId WHERE {nameof(DataModels.Notification.TargetUserId)} = @SourceId", pSourceId, pTargetId);
+			await DbContext.Database.ExecuteSqlRawAsync($"UPDATE [{nameof(ApplicationDbContext.Quotes)}] SET {nameof(DataModels.Quote.SubmittedById)} = @TargetId WHERE {nameof(DataModels.Quote.SubmittedById)} = @SourceId", pSourceId, pTargetId);
 
 			DbContext.SaveChanges();
 

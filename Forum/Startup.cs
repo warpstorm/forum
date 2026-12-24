@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Forum {
@@ -25,15 +26,8 @@ namespace Forum {
 
 	public class Startup {
 		IConfiguration Configuration { get; }
-		ILogger<Startup> Log { get; }
 
-		public Startup(
-			IConfiguration configuration,
-			ILogger<Startup> log
-		) {
-			Configuration = configuration;
-			Log = log;
-		}
+		public Startup(IConfiguration configuration) => Configuration = configuration;
 
 		public void ConfigureServices(IServiceCollection services) {
 			services.AddDbContextPool<ApplicationDbContext>(
@@ -45,7 +39,7 @@ namespace Forum {
 				options.Password.RequireLowercase = false;
 				options.Password.RequireUppercase = false;
 				options.Password.RequireNonAlphanumeric = false;
-				options.Password.RequiredLength = 3;
+				options.Password.RequiredLength = 10;
 				options.SignIn.RequireConfirmedEmail = false;
 			})
 				.AddEntityFrameworkStores<ApplicationDbContext>()
@@ -77,31 +71,31 @@ namespace Forum {
 			services.AddSignalR();
 
 			services.AddMvc(options => options.EnableEndpointRouting = false)
-				.SetCompatibilityVersion(CompatibilityVersion.Version_2_2);
+				.AddNewtonsoftJson();
 		}
 
-		public void Configure(IApplicationBuilder app, IHostingEnvironment env) {
+		public void Configure(IApplicationBuilder app, IWebHostEnvironment env, ILogger<Startup> log) {
 			if (env.IsDevelopment()) {
-				Log.LogInformation("Environment is development.");
+				log.LogInformation("Environment is development.");
 
 				app.UseDeveloperExceptionPage();
-				app.UseBrowserLink();
-				app.UseDatabaseErrorPage();
 			}
 			else {
-				Log.LogInformation("Environment is not development.");
+				log.LogInformation("Environment is not development.");
 
 				app.UseExceptionHandler("/Home/Error");
 			}
 
 			app.UseJdenticon();
 			app.UseStaticFiles();
+			app.UseRouting();
 			app.UseAuthentication();
+			app.UseAuthorization();
 			app.UseSession();
 			app.UseForum();
 
-			app.UseSignalR(routes => {
-				routes.MapHub<ForumHub>("/Hub");
+			app.UseEndpoints(endpoints => {
+				endpoints.MapHub<ForumHub>("/Hub");
 			});
 
 			app.UseMvc(routes => {

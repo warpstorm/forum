@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push replaces a pull request's older run. Every merge gets its own run.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      package: ${{ steps.save.outputs.artifact-id }}
+
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Throwaway-ci-only-1
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Throwaway-ci-only-1 -Q 'SELECT 1' -b"
+          --health-interval 5s --health-timeout 5s --health-retries 24
+
+    env:
+      # A throwaway database that exists only for this run.
+      ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=ForumTest;User Id=sa;Password=Throwaway-ci-only-1;TrustServerCertificate=True;MultipleActiveResultSets=False
+      ConnectionStrings__StorageConnection: UseDevelopmentStorage=true
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:5010
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Forum/package-lock.json
+
+      - name: Build browser code
+        working-directory: Forum
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
+      - name: Build server
+        run: dotnet build Forum.sln
+
+      - name: Package for deployment
+        run: dotnet publish Forum/Forum.csproj -c Release -r linux-x64 --self-contained false -o package
+
+      - name: Create test database
+        run: dotnet run tests/create-schema.cs
+
+      - name: Walk through the packaged forum
+        run: |
+          (cd package && exec dotnet Forum.dll) > forum.log 2>&1 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:5010/Account/Login
+          python3 tests/smoke.py --setup ci@example.com ci-password-1
+
+      - name: Show forum log
+        if: failure()
+        run: cat forum.log
+
+      - name: Save the tested package
+        id: save
+        uses: actions/upload-artifact@v7
+        with:
+          name: forum-${{ github.event.pull_request.head.sha || github.sha }}
+          path: package/
+          if-no-files-found: error
+
+  # A pull request's package is a story build and expires. A merge's package is
+  # a release build: the same tested file, kept for good as a GitHub release.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PACKAGE: ${{ needs.test.outputs.package }}
+      TAG: release-${{ github.run_number }}
+    steps:
+      - name: Publish the release build
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG already exists"; exit 0; fi
+          gh api "repos/$GH_REPO/actions/artifacts/$PACKAGE/zip" > "forum-$GITHUB_SHA.zip"
+          about=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '.commit.message | split("\n")[0]')
+          gh release create "$TAG" "forum-$GITHUB_SHA.zip" --target "$GITHUB_SHA" --title "$about" --notes "Tested build of commit $GITHUB_SHA."

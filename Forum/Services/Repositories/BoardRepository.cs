@@ -42,7 +42,12 @@ namespace Forum.Services.Repositories {
 		UserContext UserContext { get; }
 		AccountRepository AccountRepository { get; }
 		RoleRepository RoleRepository { get; }
-		IUrlHelper UrlHelper { get; }
+		IActionContextAccessor ActionContextAccessor { get; }
+		IUrlHelperFactory UrlHelperFactory { get; }
+
+		// Resolved on use: the action context isn't available yet when filters construct this class.
+		IUrlHelper UrlHelper => UrlHelperFactory.GetUrlHelper(ActionContextAccessor.ActionContext);
+
 
 		public BoardRepository(
 			ApplicationDbContext dbContext,
@@ -56,7 +61,8 @@ namespace Forum.Services.Repositories {
 			UserContext = userContext;
 			AccountRepository = accountRepository;
 			RoleRepository = roleRepository;
-			UrlHelper = urlHelperFactory.GetUrlHelper(actionContextAccessor.ActionContext);
+			ActionContextAccessor = actionContextAccessor;
+			UrlHelperFactory = urlHelperFactory;
 		}
 
 		public async Task<List<SelectListItem>> CategoryPickList() {
@@ -133,7 +139,7 @@ namespace Forum.Services.Repositories {
 				var users = await AccountRepository.Records();
 
 				// Only checks the most recent 10 topics. If all 10 are forbidden, then LastMessage stays null.
-				foreach (var topic in topicsInThisBoard.Take(10)) {
+				foreach (var topic in await topicsInThisBoard.Take(10).ToListAsync()) {
 					var topicBoardIdsQuery = from topicBoard in DbContext.TopicBoards
 											 where topicBoard.TopicId == topic.Id
 											 select topicBoard.BoardId;

@@ -3,7 +3,7 @@ import { XhrResult } from "../models/xhr-result";
 import { throwIfNull } from "../helpers";
 import { HttpMethod } from "../definitions/http-method";
 
-export module Xhr {
+export namespace Xhr {
 	export function request(options: XhrOptions): Promise<XhrResult> {
 		throwIfNull(options, "options");
 

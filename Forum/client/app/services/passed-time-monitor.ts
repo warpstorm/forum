@@ -1,4 +1,3 @@
-import { setTimeout } from "timers";
 
 export class PassedTimeMonitor {
 	constructor(private doc: Document) { }

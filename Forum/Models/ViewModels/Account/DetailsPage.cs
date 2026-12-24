@@ -24,7 +24,7 @@ namespace Forum.Models.ViewModels.Account {
 		[DataType(DataType.Password)]
 		public string Password { get; set; }
 
-		[MinLength(3)]
+		[MinLength(10)]
 		[MaxLength(100)]
 		[DataType(DataType.Password)]
 		public string NewPassword { get; set; }

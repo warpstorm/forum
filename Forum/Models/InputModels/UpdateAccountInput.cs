@@ -25,7 +25,7 @@ namespace Forum.Models.InputModels {
 		[MaxLength(100)]
 		public string Password { get; set; }
 
-		[MinLength(3)]
+		[MinLength(10)]
 		[MaxLength(100)]
 		public string NewPassword { get; set; }
 

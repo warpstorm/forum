@@ -14,7 +14,7 @@ import { EventEdit } from './pages/event-edit';
 import { AccountDetails } from './pages/account-details';
 import { Process } from './pages/process';
 
-import * as SignalR from '@aspnet/signalr';
+import * as SignalR from '@microsoft/signalr';
 
 window.onload = function () {
 	let app = new App();

@@ -28,7 +28,12 @@ namespace Forum.Services.Repositories {
 		BookmarkRepository BookmarkRepository { get; }
 		MessageRepository MessageRepository { get; }
 		IHubContext<ForumHub> ForumHub { get; }
-		IUrlHelper UrlHelper { get; }
+		IActionContextAccessor ActionContextAccessor { get; }
+		IUrlHelperFactory UrlHelperFactory { get; }
+
+		// Resolved on use: the action context isn't available yet when filters construct this class.
+		IUrlHelper UrlHelper => UrlHelperFactory.GetUrlHelper(ActionContextAccessor.ActionContext);
+
 
 		public TopicRepository(
 			ApplicationDbContext dbContext,
@@ -48,7 +53,8 @@ namespace Forum.Services.Repositories {
 			BookmarkRepository = bookmarkRepository;
 			MessageRepository = messageRepository;
 			ForumHub = forumHub;
-			UrlHelper = urlHelperFactory.GetUrlHelper(actionContextAccessor.ActionContext);
+			ActionContextAccessor = actionContextAccessor;
+			UrlHelperFactory = urlHelperFactory;
 		}
 
 		public async Task<int> GetTopicTargetMessageId(int topicId) {
@@ -122,7 +128,7 @@ namespace Forum.Services.Repositories {
 
 			foreach (var topicId in topicIds) {
 				var topic = topics.First(item => item.Id == topicId);
-				var firstMessagePostedBy = users.First(r => r.Id == topic.FirstMessagePostedById);
+				var firstMessagePostedBy = users.FirstOrDefault(r => r.Id == topic.FirstMessagePostedById);
 				var lastMessagePostedBy = users.FirstOrDefault(r => r.Id == topic.LastMessagePostedById);
 
 				var topicPreview = new ViewModels.TopicPreview {
@@ -136,13 +142,13 @@ namespace Forum.Services.Repositories {
 					FirstMessageTimePosted = topic.FirstMessageTimePosted,
 					FirstMessagePostedById = topic.FirstMessagePostedById,
 					FirstMessagePostedByName = firstMessagePostedBy?.DecoratedName ?? "User",
-					FirstMessagePostedByBirthday = today == new DateTime(today.Year, firstMessagePostedBy.Birthday.Month, firstMessagePostedBy.Birthday.Day).Date,
+					FirstMessagePostedByBirthday = isBirthday(firstMessagePostedBy),
 					FirstMessageShortPreview = string.IsNullOrEmpty(topic.FirstMessageShortPreview.Trim()) ? "No subject" : topic.FirstMessageShortPreview,
 					LastMessageId = topic.Id,
 					LastMessageTimePosted = topic.LastMessageTimePosted,
 					LastMessagePostedById = topic.LastMessagePostedById,
 					LastMessagePostedByName = lastMessagePostedBy?.DecoratedName ?? "User",
-					LastMessagePostedByBirthday = today == new DateTime(today.Year, firstMessagePostedBy.Birthday.Month, firstMessagePostedBy.Birthday.Day).Date,
+					LastMessagePostedByBirthday = isBirthday(lastMessagePostedBy),
 				};
 
 				topicPreviews.Add(topicPreview);
@@ -174,6 +180,9 @@ namespace Forum.Services.Repositories {
 			}
 
 			return topicPreviews;
+
+			// Accounts can be missing for old posts. Comparing parts also avoids an invalid Feb 29 in non-leap years.
+			bool isBirthday(DataModels.ApplicationUser user) => user != null && user.Birthday.Month == today.Month && user.Birthday.Day == today.Day;
 		}
 
 		public async Task<List<int>> GetIndexIds(int boardId, int page, int unreadFilter) {
@@ -206,8 +215,7 @@ namespace Forum.Services.Repositories {
 			}
 
 			var sortedTopicQuery = from topic in topicQuery
-								   orderby topic.LastMessageTimePosted descending
-								   orderby topic.Pinned descending
+								   orderby topic.Pinned descending, topic.LastMessageTimePosted descending
 								   select new {
 									   topic.Id,
 									   topic.LastMessageTimePosted
@@ -217,7 +225,7 @@ namespace Forum.Services.Repositories {
 			var attempts = 0;
 			var skipped = 0;
 
-			foreach (var topic in sortedTopicQuery) {
+			foreach (var topic in await sortedTopicQuery.ToListAsync()) {
 				if (!await BoardRepository.CanAccess(topic.Id)) {
 					if (attempts++ > 100) {
 						break;
@@ -621,7 +629,7 @@ namespace Forum.Services.Repositories {
 		}
 
 		public async Task RemoveTopicMessages(int topicId) {
-			var records = DbContext.Messages.Where(item => item.TopicId == topicId);
+			var records = await DbContext.Messages.Where(item => item.TopicId == topicId).ToListAsync();
 
 			foreach (var record in records) {
 				var messageThoughts = await DbContext.MessageThoughts.Where(mt => mt.MessageId == record.Id).ToListAsync();
