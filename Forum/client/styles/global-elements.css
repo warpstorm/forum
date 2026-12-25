@@ -8,8 +8,86 @@ html, body {
 	min-width: 320px;
 	margin: 0;
 	padding: 0;
-	background: url("../images/aurora.png") #1d2737 repeat-x;
 	font: 1rem/1.4rem -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+/* The sky: five tiling layers that drift sideways at their own speeds and directions,
+   so the rays cross each other. Furthest back is the page background itself; the other
+   four are strips laid over it, in this order from back to front:
+   html::before, body::before, body::after, html::after.
+   The layers have different widths so the whole never visibly repeats across the page.
+   Each moves exactly one of its own widths per cycle, which makes the loop seamless.
+   The cycle lengths are deliberately uneven so the layers never fall back into step.
+   The three middle layers also slowly brighten and dim, out of step with each other. */
+html {
+	--aurora-shift: 1130px;
+	background: url("../images/aurora-teal.png") #1d2737 repeat-x;
+	animation: aurora-drift 241.3s linear infinite;
+}
+
+html::before,
+html::after,
+body::before,
+body::after {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 300px;
+	background-repeat: repeat-x;
+	pointer-events: none;
+}
+
+html::before {
+	--aurora-shift: -890px;
+	background-image: url("../images/aurora-ice.png");
+	animation: aurora-drift 119.3s linear infinite, aurora-pulse 41.7s ease-in-out -7s infinite alternate;
+}
+
+body::before {
+	--aurora-shift: 730px;
+	background-image: url("../images/aurora-blue1.png");
+	animation: aurora-drift 120.7s linear infinite, aurora-pulse 29.3s ease-in-out -19s infinite alternate;
+}
+
+body::after {
+	--aurora-shift: -610px;
+	background-image: url("../images/aurora-blue2.png");
+	animation: aurora-drift 121.9s linear infinite, aurora-pulse 53.9s ease-in-out -31s infinite alternate;
+}
+
+html::after {
+	--aurora-shift: 485px;
+	background-image: url("../images/aurora.png");
+	animation: aurora-drift 238.9s linear infinite;
+}
+
+@keyframes aurora-drift {
+	to {
+		background-position-x: var(--aurora-shift);
+	}
+}
+
+@keyframes aurora-pulse {
+	from {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0.25;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html,
+	html::before,
+	html::after,
+	body::before,
+	body::after {
+		animation: none;
+	}
 }
 
 html {
