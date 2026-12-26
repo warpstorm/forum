@@ -133,3 +133,59 @@ main > header {
 main > footer {
 	padding: 6px 20px;
 }
+
+/* Upcoming events in the sidebar: a gradient travels around the border while the border fades in and out.
+   The gradient fills a layer over the box, and the mask cuts out its middle so only the border shows. */
+@property --events-angle {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+.events-highlight {
+	position: relative;
+	/* The border sits outside the text, so the heading stays in line with the others. */
+	padding: 0.5rem;
+	margin: 0 -0.5rem 1rem;
+}
+
+	.events-highlight > ul {
+		margin-bottom: 0;
+	}
+
+	.events-highlight::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		padding: 2px;
+		border-radius: 4px;
+		background: conic-gradient(from var(--events-angle), #35568e, #7090c6, #5fd3c4, #e1edf3, #5fd3c4, #7090c6, #35568e);
+		-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor;
+		mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+		pointer-events: none;
+		animation: events-travel 6s linear infinite, events-fade 9s ease-in-out infinite;
+	}
+
+@keyframes events-travel {
+	to {
+		--events-angle: 360deg;
+	}
+}
+
+@keyframes events-fade {
+	0%, 15%, 100% {
+		opacity: 0;
+	}
+
+	40%, 75% {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.events-highlight::before {
+		animation: none;
+		opacity: 0.6;
+	}
+}
