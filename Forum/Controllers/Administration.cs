@@ -76,6 +76,7 @@ namespace Forum.Controllers {
 			});
 		}
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpGet]
 		public IActionResult Maintenance() {
 			return View("Process", new List<string> {
@@ -86,9 +87,11 @@ namespace Forum.Controllers {
 			});
 		}
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpGet]
 		public IActionResult CleanupDeletedTopics() => View("Process", new List<string> { Url.Action(nameof(CleanupDeletedTopics)) });
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpPost]
 		public async Task<IActionResult> CleanupDeletedTopics(ControllerModels.Administration.ProcessStep input) {
 			if (input.CurrentStep < 0) {
@@ -111,9 +114,11 @@ namespace Forum.Controllers {
 			return Ok();
 		}
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpGet]
 		public IActionResult RebuildTopicReplies() => View("Process", new List<string> { Url.Action(nameof(RebuildTopicReplies)) });
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpPost]
 		public async Task<IActionResult> RebuildTopicReplies(ControllerModels.Administration.ProcessStep input) {
 			if (input.CurrentStep < 0) {
@@ -152,9 +157,11 @@ namespace Forum.Controllers {
 			return Ok(lastRecordId);
 		}
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpGet]
 		public IActionResult RebuildTopicParticipants() => View("Process", new List<string> { Url.Action(nameof(RebuildTopicParticipants)) });
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpPost]
 		public async Task<IActionResult> RebuildTopicParticipants(ControllerModels.Administration.ProcessStep input) {
 			if (input.CurrentStep < 0) {
@@ -217,9 +224,11 @@ namespace Forum.Controllers {
 			return Ok(lastRecordId);
 		}
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpGet]
 		public IActionResult CleanupDeletedMessages() => View("Process", new List<string> { Url.Action(nameof(CleanupDeletedMessages)) });
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpPost]
 		public async Task<IActionResult> CleanupDeletedMessages(ControllerModels.Administration.ProcessStep input) {
 			if (input.CurrentStep < 0) {
@@ -242,9 +251,11 @@ namespace Forum.Controllers {
 			return Ok();
 		}
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpGet]
 		public IActionResult ReprocessMessages() => View("Process", new List<string> { Url.Action(nameof(ReprocessMessages)) });
 
+		[Authorize(Roles = Constants.InternalKeys.Admin)]
 		[HttpPost]
 		public async Task<IActionResult> ReprocessMessages(ControllerModels.Administration.ProcessStep input) {
 			if (input.CurrentStep < 0) {
