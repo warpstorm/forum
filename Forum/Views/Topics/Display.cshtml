@@ -14,12 +14,13 @@
 						<span class="small-button">Boards</span>
 						<div class="menu-wrapper hidden">
 							<ul class="drop-down-menu content-box small-pad">
+								<li id="board-error" class="error small-pad-bottom hidden">That change couldn't be saved. Please try again.</li>
 								@foreach (var category in Model.Categories) {
 									<li class="small-pad-bottom">
 										<p class="font-small subdued-text small-pad-bottom">@category.Name</p>
 										<ul>
 											@foreach (var board in category.Boards) {
-                                            <li class="hover-highlight" toggle-board board-id="@board.Id">
+                                            <li class="hover-highlight" toggle-board board-id="@board.Id" board-name="@board.Name" board-url="@Url.Action(nameof(Topics.Index), nameof(Topics), new { id = board.Id })">
                                                 @{ var checkedBox = Model.AssignedBoards.Any(b => b.Id == board.Id); }
                                                 <input type="checkbox" board-flag="@board.Id" id="toggle@(board.Id)"
                                                     @if (checkedBox) {
@@ -86,7 +87,7 @@
 <header id="board-list" class="topic-header content-box pad gap-bottom clear-left">
 	@if (Model.AssignedBoards.Any()) {
 		foreach (var board in Model.AssignedBoards) {
-			<a asp-action="@nameof(Topics.Index)" asp-controller="@nameof(Topics)" asp-route-id="@board.Id" class="small-button light-text">@board.Name</a>
+			<a asp-action="@nameof(Topics.Index)" asp-controller="@nameof(Topics)" asp-route-id="@board.Id" board-link="@board.Id" class="small-button light-text">@board.Name</a>
 		}
 	}
 </header>

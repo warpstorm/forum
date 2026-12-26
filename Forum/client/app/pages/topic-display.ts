@@ -765,39 +765,78 @@ export class TopicDisplay {
 		event.stopPropagation();
 
 		let target = <HTMLElement>event.currentTarget;
-		let toggling = target.getAttribute('toggling');
+		let boardId = target.getAttribute('board-id');
+		let boardFlag = <HTMLInputElement>target.querySelector('[board-flag]');
 
-		if (toggling) {
+		if (!boardId || !boardFlag || (<any>window).togglePath === undefined || target.getAttribute('toggling')) {
 			return;
 		}
 
 		target.setAttribute('toggling', 'true');
+		document.querySelectorAll('#board-error').forEach(element => hide(element));
+		boardFlag.checked = !boardFlag.checked;
 
-		if ((<any>window).assignedBoards === undefined || (<any>window).togglePath === undefined) {
-			return;
+		let saved = await this.saveBoard(boardId, boardFlag.checked);
+
+		if (saved) {
+			this.updateBoardList(target, boardId, boardFlag.checked);
 		}
-
-		let boardId = target.getAttribute('board-id');
-
-		if (!boardId) {
-			return;
+		else {
+			boardFlag.checked = !boardFlag.checked;
+			document.querySelectorAll('#board-error').forEach(element => show(element));
 		}
-
-		let boardFlag = <HTMLInputElement>document.querySelector(`[board-flag="${boardId}"]`);
-
-		if (!boardFlag) {
-			return;
-		}
-
-		boardFlag.checked = boardFlag.checked ? false : true;
-
-		let requestOptions = new XhrOptions({
-			url: `${(<any>window).togglePath}&BoardId=${boardId}`
-		});
-
-		await Xhr.request(requestOptions);
 
 		target.removeAttribute('toggling');
+	}
+
+	// Says whether the board should be on or off, instead of switching it, so trying again can't undo a change that was saved.
+	async saveBoard(boardId: string, assigned: boolean): Promise<boolean> {
+		const retryDelays = [500, 1500, 3000];
+
+		for (let attempt = 0; ; attempt++) {
+			try {
+				let xhrResult = await Xhr.request(new XhrOptions({
+					url: `${(<any>window).togglePath}&BoardId=${boardId}&Assigned=${assigned}`
+				}));
+
+				if (xhrResult.status == 204) {
+					return true;
+				}
+
+				// Trying again won't help if the change was refused, or the user was sent to the sign in page.
+				if (xhrResult.status < 500) {
+					return false;
+				}
+			}
+			catch {
+				// The connection failed or timed out, which is already logged.
+			}
+
+			if (attempt >= retryDelays.length) {
+				return false;
+			}
+
+			await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]));
+		}
+	}
+
+	updateBoardList(boardElement: HTMLElement, boardId: string, assigned: boolean): void {
+		let boardList = document.querySelector('#board-list');
+
+		if (!boardList) {
+			return;
+		}
+
+		boardList.querySelectorAll(`[board-link="${boardId}"]`).forEach(element => element.remove());
+
+		if (assigned) {
+			let link = document.createElement('a');
+			link.href = boardElement.getAttribute('board-url') || '';
+			link.className = 'small-button light-text';
+			link.setAttribute('board-link', boardId);
+			link.textContent = boardElement.getAttribute('board-name');
+			boardList.append(link, ' ');
+		}
 	}
 
 	eventToggleBookmarkImage = (event: Event): void => {
