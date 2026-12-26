@@ -226,9 +226,16 @@ export class Navigation {
 
 	eventToggleCheckBox = (event: Event) => {
 		event.preventDefault();
-		event.stopPropagation();
 
 		let targetElement = <HTMLLabelElement>event.currentTarget;
+
+		// These rows change the checkbox and save it themselves, so the click has to reach them.
+		if (targetElement.closest('[toggle-board]')) {
+			return;
+		}
+
+		event.stopPropagation();
+
 		let checkbox = <HTMLInputElement>document.getElementById(targetElement.htmlFor);
 
 		if (checkbox) {

@@ -27,6 +27,7 @@ namespace Forum.Services.Repositories {
 		BoardRepository BoardRepository { get; }
 		BookmarkRepository BookmarkRepository { get; }
 		MessageRepository MessageRepository { get; }
+		RoleRepository RoleRepository { get; }
 		IHubContext<ForumHub> ForumHub { get; }
 		IActionContextAccessor ActionContextAccessor { get; }
 		IUrlHelperFactory UrlHelperFactory { get; }
@@ -42,6 +43,7 @@ namespace Forum.Services.Repositories {
 			BookmarkRepository bookmarkRepository,
 			MessageRepository messageRepository,
 			AccountRepository accountRepository,
+			RoleRepository roleRepository,
 			IHubContext<ForumHub> forumHub,
 			IActionContextAccessor actionContextAccessor,
 			IUrlHelperFactory urlHelperFactory
@@ -52,6 +54,7 @@ namespace Forum.Services.Repositories {
 			BoardRepository = boardRepository;
 			BookmarkRepository = bookmarkRepository;
 			MessageRepository = messageRepository;
+			RoleRepository = roleRepository;
 			ForumHub = forumHub;
 			ActionContextAccessor = actionContextAccessor;
 			UrlHelperFactory = urlHelperFactory;
@@ -485,7 +488,22 @@ namespace Forum.Services.Repositories {
 				throw new HttpNotFoundError();
 			}
 
+			if (topic.FirstMessagePostedById != UserContext.ApplicationUser.Id && !UserContext.IsAdmin) {
+				throw new HttpForbiddenError();
+			}
+
+			// Boards can be limited to certain roles. This refuses topics and boards the user isn't allowed to see.
+			await BoardRepository.GetTopicBoards(input.TopicId);
+
+			if (!await RoleRepository.CanAccessBoards(boards.Where(r => r.Id == input.BoardId))) {
+				throw new HttpForbiddenError();
+			}
+
 			var existingRecords = await DbContext.TopicBoards.Where(p => p.TopicId == input.TopicId && p.BoardId == input.BoardId).ToListAsync();
+
+			if (input.Assigned == existingRecords.Any()) {
+				return;
+			}
 
 			if (existingRecords.Count() == 0) {
 				var topicBoardRecord = new DataModels.TopicBoard {
