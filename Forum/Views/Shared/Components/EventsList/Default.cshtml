@@ -1,6 +1,6 @@
 ﻿@model List<ViewModels.Topics.EventPreview>
 
-<div id="sidebar-notifications">
+<div id="sidebar-notifications" class="@(Model.Any() ? "events-highlight" : "")">
 	<h4>Events</h4>
 	<ul class="gap-bottom subdued-text">
 		@if (Model.Any()) {
